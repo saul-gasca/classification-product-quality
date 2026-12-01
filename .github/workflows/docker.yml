@@ -1,0 +1,62 @@
+name: Docker CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-test-publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download model artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p artifacts
+          gh release download model-v1 \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern wine_quality_model.joblib \
+            --dir artifacts
+
+      - name: Build image
+        run: docker build -t wine-quality-api:ci .
+
+      - name: Smoke test the API
+        run: |
+          docker run -d --name wine-api -p 127.0.0.1:8000:8000 wine-quality-api:ci
+          curl --fail --silent --show-error --retry 10 --retry-connrefused \
+            http://127.0.0.1:8000/health
+
+          curl --fail --silent --show-error \
+            -H 'Content-Type: application/json' \
+            -d '{"alcohol":11.5,"sulphates":0.65,"citric_acid":0.35,"fixed_acidity":7.4}' \
+            http://127.0.0.1:8000/predict > prediction.json
+
+          python3 -c 'import json; r = json.load(open("prediction.json")); assert 0 <= r["high_quality_score"] <= 1; assert r["threshold"] == 0.5; assert r["prediction"] == int(r["high_quality_score"] >= r["threshold"])'
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker logs wine-api || true
+
+      - name: Publish tested image to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
+            --username "$GITHUB_ACTOR" --password-stdin
+
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}"
+          docker tag wine-quality-api:ci "$image"
+          docker push "$image"
