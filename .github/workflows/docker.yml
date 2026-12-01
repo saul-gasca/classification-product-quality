@@ -35,7 +35,9 @@ jobs:
       - name: Smoke test the API
         run: |
           docker run -d --name wine-api -p 127.0.0.1:8000:8000 wine-quality-api:ci
-          curl --fail --silent --show-error --retry 10 --retry-connrefused \
+          curl --fail --silent --show-error \
+            --retry 15 --retry-all-errors --retry-delay 2 \
+            --retry-max-time 30 --max-time 3 \
             http://127.0.0.1:8000/health
 
           curl --fail --silent --show-error \
