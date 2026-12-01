@@ -1,0 +1,40 @@
+# Python caches and build output
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Local Python environments
+.venv/
+venv/
+env/
+.conda/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Local environment variables
+.env
+.env.*
+!.env.example
+
+# Test and coverage output
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local MLflow tracking
+mlruns/
+mlartifacts/
+mlflow.db
+mlflow.db-journal
+mlflow.db-shm
+mlflow.db-wal
+
+# Generated model artifacts
+artifacts/
+
+# OS files
+.DS_Store
+Thumbs.db
